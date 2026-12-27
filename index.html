@@ -65,8 +65,13 @@ select{font:inherit;font-size:16px;background:#1d1c1a;color:var(--ink);border:0;
 </style>
 <div id="sheet"><div class="in">
 <h2>Kept ♥</h2>
-<p id="shName"></p><p style="margin-top:-8px">Tap Share, then pick Instagram, TikTok, YouTube, or Save Video.</p>
-<button id="shShare" class="nx" style="background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4);color:#fff;margin-top:4px">Share → Instagram / TikTok / YouTube / Save</button>
+<p id="shName"></p>
+<div class="g">
+<button data-app="Save Video"><span class="ic" style="background:#2fd06b">↓</span>Save</button>
+<button data-app="Instagram"><span class="ic" style="background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4)">IG</span>Reels</button>
+<button data-app="TikTok"><span class="ic" style="background:#000;border:1px solid #444">TT</span>TikTok</button>
+<button data-app="YouTube"><span class="ic" style="background:#ff0000">▶</span>Shorts</button>
+</div>
 <button class="nx" id="shNext">Next video →</button>
 </div></div>
 <div id="msg"></div>
@@ -107,8 +112,8 @@ function render(){
 function fly(c,v,d){c.style.transition='transform .25s';c.style.transform=`translateX(${d==='keep'?1:-1}*120vw)`.replace('*','')+'';c.style.transform=`translateX(${d==='keep'?'':'-'}120vw) rotate(${d==='keep'?'':'-'}20deg)`;hist.push(v.id);setDec(v.id,d);setTimeout(()=>{render();if(d==='keep')sheet(v)},230)}
 let shV=null;function sheet(v){shV=v;$('shName').textContent=v.title;getFile(v).catch(()=>{});$('sheet').style.display='flex';$('deck').querySelectorAll('video').forEach(x=>x.pause())}
 const cache={};async function getFile(v){if(!cache[v.id]){const blob=await (await fetch(v.file)).blob();cache[v.id]=new File([blob],v.title.replace(/[^\w\- ]/g,'').slice(0,60)+'.mp4',{type:'video/mp4'})}return cache[v.id]}
-async function share(v,b){const t=b.textContent;b.textContent='Loading…';try{const f=await getFile(v);b.textContent=t;if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast('Sharing not supported here')}catch(e){b.textContent=t}}
-$('shShare').onclick=()=>shV&&share(shV,$('shShare'));
+async function share(v,b){const t=b.textContent;b.textContent='…';try{const f=await getFile(v);b.textContent=t;if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast('Sharing not supported here')}catch(e){b.textContent=t}}
+document.querySelectorAll('#sheet [data-app]').forEach(b=>b.onclick=()=>{if(!shV)return;toast('Pick '+b.dataset.app+' in the menu');share(shV,b.lastChild)});
 $('shNext').onclick=()=>{$('sheet').style.display='none';$('deck').querySelectorAll('video').forEach(x=>x.play().catch(()=>{}))};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('shNext').click()};
 function act(d){const q=queue();if(!q.length)return;fly($('deck').querySelector('.card'),q[0],d)}
