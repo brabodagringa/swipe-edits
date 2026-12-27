@@ -91,17 +91,20 @@ function saveLocal(){try{localStorage.setItem('swipeDec',JSON.stringify(dec))}ca
 function setDec(id,v){ if(v)dec[id]=v; else delete dec[id]; saveLocal(); if(db){ const d=db.doc('decisions/'+id); (v?d.set({v,at:Date.now()}):d.delete()).catch(()=>{}); } count(); }
 function queue(){return VIDEOS.filter(v=>v.batch===cur&&!dec[v.id])}
 function count(){ const k=VIDEOS.filter(v=>dec[v.id]==='keep').length; $('nk').textContent=k; const q=queue(), all=VIDEOS.filter(v=>v.batch===cur).length; $('cnt').textContent=`${all-q.length} of ${all} reviewed`; }
+const PV=document.createElement('video');PV.playsInline=true;PV.setAttribute('playsinline','');PV.setAttribute('webkit-playsinline','');PV.loop=true;PV.autoplay=true;PV.muted=true;PV.preload='auto';
+addEventListener('pointerdown',()=>{if(!window.soundOn){window.soundOn=true;PV.muted=false;PV.play().catch(()=>{})}},{once:true});
 function render(){
   const deck=$('deck'); deck.innerHTML=''; count();
   const q=queue();
   if(!q.length){deck.innerHTML='<div id="done">All done in this batch. Check Saved.</div>';return}
   const v=q[0];
   const c=document.createElement('div'); c.className='card';
-  c.innerHTML=`<video src="${esc(v.file)}" playsinline loop autoplay preload="auto"></video><div class="stamp k">KEEP</div><div class="stamp t">TRASH</div><div class="name"></div>`;
+  c.innerHTML=`<div class="stamp k">KEEP</div><div class="stamp t">TRASH</div><div class="name"></div>`;
   c.querySelector('.name').textContent=v.title;
   deck.appendChild(c);
-  const vid=c.querySelector('video'); vid.muted=!window.soundOn; vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
-  c.addEventListener('click',()=>{window.soundOn=true;vid.muted=false;vid.play().catch(()=>{})});
+  const vid=PV; c.prepend(vid); vid.src=v.file; vid.muted=!window.soundOn; vid.load();
+  const go=()=>vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})}); go(); vid.oncanplay=()=>{if(vid.paused)go()};
+  c.addEventListener('click',()=>{window.soundOn=true;vid.muted=false;go()});
   if(q[1]){const p=document.createElement('link');p.rel='preload';p.as='video';p.href=q[1].file;document.head.appendChild(p)}
   let x0=null,dx=0;
   c.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;c.setPointerCapture(e.pointerId);c.style.transition='none'});
