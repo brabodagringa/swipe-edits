@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swipe edits</title>
+<meta name="claude:search" content="A swipe deck for reviewing short vertical video edits one at a time. Swipe right to keep a video, left to trash it, then browse and download the kept ones. Dark full-screen video cards like a dating app.">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0b;--ink:#f4f1ea;--mut:#8b877f;--keep:#2fd06b;--trash:#ff3b3b;--acc:#f5cd1e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 "Archivo",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 10px)}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 2px 10px}
+header h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.01em}
+.tabs{display:flex;gap:6px}
+.tabs button{background:#1d1c1a;padding:9px 14px;border-radius:999px;min-height:40px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#111}
+select{font:inherit;font-size:16px;background:#1d1c1a;color:var(--ink);border:0;border-radius:10px;padding:8px}
+#deck{position:relative;flex:1;display:grid;place-items:center}
+.card{position:absolute;height:100%;max-height:100%;aspect-ratio:9/16;max-width:100%;border-radius:18px;overflow:hidden;background:#000;touch-action:none;user-select:none;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.card video{width:100%;height:100%;object-fit:cover;display:block}
+.stamp{position:absolute;top:24px;padding:6px 14px;border:4px solid;border-radius:10px;font-weight:900;font-size:30px;opacity:0;transform:rotate(-12deg)}
+.stamp.k{left:18px;color:var(--keep)}.stamp.t{right:18px;color:var(--trash);transform:rotate(12deg)}
+.name{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px;color:#ddd}
+.ctl{display:flex;justify-content:center;gap:22px;padding-top:12px}
+.ctl button{width:64px;height:64px;border-radius:50%;background:#1d1c1a;font-size:26px;display:grid;place-items:center}
+.ctl .t{color:var(--trash)}.ctl .k{color:var(--keep)}.ctl .u{width:48px;height:48px;font-size:18px;align-self:center;color:var(--mut)}
+#cnt{color:var(--mut);font-size:13px;text-align:center;padding-top:6px}
+#done{text-align:center;color:var(--mut);padding:40px 20px}
+#saved{flex:1;overflow:auto;display:none}
+#saved ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#saved li{background:#151413;border-radius:12px;overflow:hidden}
+#saved video{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;display:block}
+#saved .row{display:flex;gap:6px;padding:8px}
+#saved .row button{flex:1;background:#262421;border-radius:8px;min-height:40px;font-size:13px}
+#saved p{font-size:12px;color:var(--mut);margin:6px 8px 0}
+#msg{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);background:#222;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+</style>
+<div id="app">
+<header>
+<h1>🔥 Swipe edits</h1>
+<div class="tabs"><button id="tSwipe" aria-pressed="true">Swipe</button><button id="tSaved" aria-pressed="false">Saved <span id="nk">0</span></button></div>
+</header>
+<div style="display:flex;justify-content:center;padding-bottom:8px"><select id="batch" aria-label="Batch"></select></div>
+<div id="deck"></div>
+<div class="ctl" id="ctl"><button class="t" id="bt" aria-label="Trash">✕</button><button class="u" id="bu" aria-label="Undo">↺</button><button class="k" id="bk" aria-label="Keep">♥</button></div>
+<div id="cnt"></div>
+<div id="saved"><ul id="sl"></ul></div>
+</div>
+<style>
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:9}
+#sheet .in{width:100%;background:#161514;border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
+#sheet h2{margin:0 0 4px;font-size:18px}
+#sheet p{margin:0 0 14px;color:var(--mut);font-size:13px}
+#sheet .g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#sheet .g a,#sheet .g button{display:flex;flex-direction:column;align-items:center;gap:6px;background:#232220;border-radius:16px;padding:14px 4px;color:var(--ink);text-decoration:none;font-size:12px}
+#sheet .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:18px;color:#fff}
+#sheet .nx{width:100%;margin-top:14px;background:var(--ink);color:#111;border-radius:14px;min-height:50px;font-weight:700}
+</style>
+<div id="sheet"><div class="in">
+<h2>Kept ♥</h2>
+<p id="shName"></p><p style="margin-top:-8px">Tap Share, then pick Instagram, TikTok, YouTube, or Save Video.</p>
+<button id="shShare" class="nx" style="background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4);color:#fff;margin-top:4px">Share → Instagram / TikTok / YouTube / Save</button>
+<button class="nx" id="shNext">Next video →</button>
+</div></div>
+<div id="msg"></div>
+<script src="videos.js"></script>
+<script>
+{
+const VIDEOS = window.VIDEOS || [];
+const $ = i => document.getElementById(i);
+let db = null, dl = null, dec = {};
+try { dec = JSON.parse(localStorage.getItem('swipeDec') || '{}'); } catch (e) {}
+const batches = [...new Set(VIDEOS.map(v => v.batch))];
+$('batch').innerHTML = batches.map(b => `<option>${esc(b)}</option>`).join('');
+let cur = batches[0], hist = [];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.opacity=0,1600)}
+function saveLocal(){try{localStorage.setItem('swipeDec',JSON.stringify(dec))}catch(e){}}
+function setDec(id,v){ if(v)dec[id]=v; else delete dec[id]; saveLocal(); if(db){ const d=db.doc('decisions/'+id); (v?d.set({v,at:Date.now()}):d.delete()).catch(()=>{}); } count(); }
+function queue(){return VIDEOS.filter(v=>v.batch===cur&&!dec[v.id])}
+function count(){ const k=VIDEOS.filter(v=>dec[v.id]==='keep').length; $('nk').textContent=k; const q=queue(), all=VIDEOS.filter(v=>v.batch===cur).length; $('cnt').textContent=`${all-q.length} of ${all} reviewed`; }
+function render(){
+  const deck=$('deck'); deck.innerHTML=''; count();
+  const q=queue();
+  if(!q.length){deck.innerHTML='<div id="done">All done in this batch. Check Saved.</div>';return}
+  const v=q[0];
+  const c=document.createElement('div'); c.className='card';
+  c.innerHTML=`<video src="${esc(v.file)}" playsinline loop autoplay preload="auto"></video><div class="stamp k">KEEP</div><div class="stamp t">TRASH</div><div class="name"></div>`;
+  c.querySelector('.name').textContent=v.title;
+  deck.appendChild(c);
+  const vid=c.querySelector('video'); vid.muted=!window.soundOn; vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
+  c.addEventListener('click',()=>{window.soundOn=true;vid.muted=false;vid.play().catch(()=>{})});
+  if(q[1]){const p=document.createElement('link');p.rel='preload';p.as='video';p.href=q[1].file;document.head.appendChild(p)}
+  let x0=null,dx=0;
+  c.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;c.setPointerCapture(e.pointerId);c.style.transition='none'});
+  c.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/20}deg)`;c.querySelector('.k').style.opacity=Math.max(0,dx/120);c.querySelector('.t').style.opacity=Math.max(0,-dx/120)});
+  const end=()=>{if(x0===null)return;x0=null;if(Math.abs(dx)>100)fly(c,v,dx>0?'keep':'trash');else{c.style.transition='transform .2s';c.style.transform='';c.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0)}};
+  c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+}
+function fly(c,v,d){c.style.transition='transform .25s';c.style.transform=`translateX(${d==='keep'?1:-1}*120vw)`.replace('*','')+'';c.style.transform=`translateX(${d==='keep'?'':'-'}120vw) rotate(${d==='keep'?'':'-'}20deg)`;hist.push(v.id);setDec(v.id,d);setTimeout(()=>{render();if(d==='keep')sheet(v)},230)}
+let shV=null;function sheet(v){shV=v;$('shName').textContent=v.title;getFile(v).catch(()=>{});$('sheet').style.display='flex';$('deck').querySelectorAll('video').forEach(x=>x.pause())}
+const cache={};async function getFile(v){if(!cache[v.id]){const blob=await (await fetch(v.file)).blob();cache[v.id]=new File([blob],v.title.replace(/[^\w\- ]/g,'').slice(0,60)+'.mp4',{type:'video/mp4'})}return cache[v.id]}
+async function share(v,b){const t=b.textContent;b.textContent='Loading…';try{const f=await getFile(v);b.textContent=t;if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast('Sharing not supported here')}catch(e){b.textContent=t}}
+$('shShare').onclick=()=>shV&&share(shV,$('shShare'));
+$('shNext').onclick=()=>{$('sheet').style.display='none';$('deck').querySelectorAll('video').forEach(x=>x.play().catch(()=>{}))};
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('shNext').click()};
+function act(d){const q=queue();if(!q.length)return;fly($('deck').querySelector('.card'),q[0],d)}
+$('bk').onclick=()=>act('keep');$('bt').onclick=()=>act('trash');
+$('bu').onclick=()=>{const id=hist.pop();if(!id)return;setDec(id,null);render()};
+addEventListener('keydown',e=>{if($('saved').style.display==='block')return;if(e.key==='ArrowRight')act('keep');if(e.key==='ArrowLeft')act('trash');if(e.key==='z')$('bu').click()});
+$('batch').onchange=e=>{cur=e.target.value;hist=[];render()};
+function tab(s){$('tSwipe').setAttribute('aria-pressed',!s);$('tSaved').setAttribute('aria-pressed',s);['deck','ctl','cnt'].forEach(i=>$(i).style.display=s?'none':'');$('saved').style.display=s?'block':'none';$('deck').querySelectorAll('video').forEach(v=>s?v.pause():v.play().catch(()=>{}));if(s)list()}
+$('tSwipe').onclick=()=>tab(false);$('tSaved').onclick=()=>tab(true);
+function list(){
+  const k=VIDEOS.filter(v=>dec[v.id]==='keep');
+  $('sl').innerHTML=k.length?k.map(v=>`<li><video src="${esc(v.file)}" playsinline controls preload="metadata"></video><p>${esc(v.title)}</p><div class="row"><button data-dl="${esc(v.id)}">Share / Post</button><button data-rm="${esc(v.id)}">Remove</button></div></li>`).join(''):'<p style="padding:20px;color:var(--mut)">Nothing saved yet. Swipe right on the ones you like.</p>';
+  $('sl').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{setDec(b.dataset.rm,null);list()});
+  $('sl').querySelectorAll('[data-dl]').forEach(b=>{b.onclick=()=>share(VIDEOS.find(x=>x.id===b.dataset.dl),b)});
+}
+render();
+
+}
+</script>
+</body>
+</html>
