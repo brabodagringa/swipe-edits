@@ -102,7 +102,7 @@ function render(){
   c.innerHTML=`<div class="stamp k">KEEP</div><div class="stamp t">TRASH</div><div class="name"></div>`;
   c.querySelector('.name').textContent=v.title;
   deck.appendChild(c);
-  const vid=PV; c.prepend(vid); vid.src=v.file; vid.muted=!window.soundOn; vid.load();
+  const vid=PV; c.prepend(vid); vid.src=v.file; vid.style.objectFit=v.h?'contain':'cover'; vid.style.background='#000'; vid.muted=!window.soundOn; vid.load();
   const go=()=>vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})}); go(); vid.oncanplay=()=>{if(vid.paused)go()};
   c.addEventListener('click',()=>{window.soundOn=true;vid.muted=false;go()});
   if(q[1]){const p=document.createElement('link');p.rel='preload';p.as='video';p.href=q[1].file;document.head.appendChild(p)}
@@ -128,7 +128,7 @@ function tab(s){$('tSwipe').setAttribute('aria-pressed',!s);$('tSaved').setAttri
 $('tSwipe').onclick=()=>tab(false);$('tSaved').onclick=()=>tab(true);
 function list(){
   const k=VIDEOS.filter(v=>dec[v.id]==='keep');
-  $('sl').innerHTML=k.length?k.map(v=>`<li><video src="${esc(v.file)}" playsinline controls preload="metadata"></video><p>${esc(v.title)}</p><div class="row"><button data-dl="${esc(v.id)}">Share / Post</button><button data-rm="${esc(v.id)}">Remove</button></div></li>`).join(''):'<p style="padding:20px;color:var(--mut)">Nothing saved yet. Swipe right on the ones you like.</p>';
+  $('sl').innerHTML=k.length?k.map(v=>`<li><video src="${esc(v.file)}"${v.h?' style="aspect-ratio:16/9"':''} playsinline controls preload="metadata"></video><p>${esc(v.title)}</p><div class="row"><button data-dl="${esc(v.id)}">Share / Post</button><button data-rm="${esc(v.id)}">Remove</button></div></li>`).join(''):'<p style="padding:20px;color:var(--mut)">Nothing saved yet. Swipe right on the ones you like.</p>';
   $('sl').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{setDec(b.dataset.rm,null);list()});
   $('sl').querySelectorAll('[data-dl]').forEach(b=>{b.onclick=()=>share(VIDEOS.find(x=>x.id===b.dataset.dl),b)});
 }
